@@ -1,6 +1,6 @@
 // Cổng gia sư
 const T = {
-  tabs: [['hoc-sinh', 'Học sinh'], ['lo-trinh', 'Lộ trình SGK'], ['speaking', 'Speaking'], ['buoi-hoc', 'Buổi học']],
+  tabs: [['hoc-sinh', 'Học sinh'], ['lo-trinh', 'Lộ trình<span class="lg"> SGK</span>'], ['speaking', 'Speaking'], ['buoi-hoc', 'Buổi học']],
   students: () => Store.all('students').sort((a, b) => a.full_name.localeCompare(b.full_name, 'vi')),
   cur() { const l = T.students(); if (!l.find(s => s.id === UI.sid)) UI.sid = l[0]?.id || null; return Store.get('students', UI.sid || ''); },
   unitOptions: sel => [1, 2].map(s => `<optgroup label="Học kỳ ${s}">${Q.collections().filter(c => c.semester === s).map(c => `<option value="${esc(c.id)}"${c.id === sel ? ' selected' : ''}>${esc(c.title)}</option>`).join('')}</optgroup>`).join(''),
@@ -14,7 +14,7 @@ const T = {
     const done = (UI.recheck ||= {})[st.id] || {}, reShow = [...new Map([...Object.keys(done).map(id => Store.get('vocabularies', id)).filter(Boolean), ...re].map(v => [v.id, v])).values()].slice(0, 5);
     return `<div class="cols"><aside><div class="side">${list.map(x => `<button data-a="stPick" data-id="${esc(x.id)}" aria-pressed="${x.id === st.id}">${esc(x.full_name)}<small>${esc(T.short(x.current_unit_id))}</small></button>`).join('')}</div><button class="b sm" style="margin-top:12px" data-a="stEdit" data-id="">Thêm học sinh</button></aside>
     <div><div class="row sp"><div><h1>${esc(st.full_name)}</h1><p class="muted">${[st.grade && 'Lớp ' + st.grade, st.school, st.level, st.goal].filter(Boolean).map(esc).join(' · ') || 'Chưa điền trường, lớp'}</p></div>
-      <div class="row"><button class="b sm" data-a="stEdit" data-id="${esc(st.id)}">Sửa hồ sơ</button><button class="b sm" data-a="stPreview">Xem như học sinh</button><button class="b sm ink" data-a="stShare">${Store.sb ? 'Mã đăng nhập' : 'Gửi link cho em'}</button></div></div>
+      <div class="row"><button class="b sm" data-a="stEdit" data-id="${esc(st.id)}">Sửa hồ sơ</button><button class="b sm" data-a="stPreview">Xem như học sinh</button><button class="b sm ink" data-a="stShare">${Store.sb ? 'Tài khoản của em' : 'Gửi link cho em'}</button></div></div>
     <section class="two"><div class="stack"><label>Unit đang học trên lớp<select id="stUnit" data-c="stUnit">${T.unitOptions(c.id)}</select></label>
       <div><div class="row sp"><b>Từ cốt lõi đã thuộc</b><b>${s.coreDone}/${s.core}</b></div><div class="bar"><i style="width:${s.core ? s.coreDone / s.core * 100 : 0}%"></i></div><p class="sm muted">Cả mục mở rộng: ${s.done}/${s.all} từ. Chuỗi học liên tục: ${Learn.streak(st.id)} ngày.</p></div>
       ${st.speaking_theme ? `<p>Chủ đề tủ khi nói: <span class="hl">${esc(st.speaking_theme)}</span></p>` : ''}${st.weakness_notes ? `<p>Điểm yếu (chỉ gia sư thấy): ${esc(st.weakness_notes)}</p>` : ''}</div>
@@ -167,11 +167,13 @@ Object.assign(A, {
   reMark: async d => { const sid = UI.sid; ((UI.recheck ||= {})[sid] ||= {})[d.id] = d.ok ? 'ok' : 'no'; await Learn.review(sid, d.id, !!d.ok); render(); },
   async stShare() {
     const st = T.cur();
-    if (Store.sb) return openDlg(`<div class="stack"><h2>Mã đăng nhập của ${esc(st.full_name)}</h2><p style="font-size:38px;font-weight:800;letter-spacing:.06em">${esc(st.access_code)}</p><p>Em mở ${esc(location.origin + location.pathname)}, chọn Học sinh rồi nhập mã này. Chỉ cần nhập một lần trên mỗi máy.</p><div class="row"><button class="b main" data-a="copy" data-t="${esc(`${location.origin}${location.pathname}\nMã đăng nhập: ${st.access_code}`)}">Sao chép link và mã</button><button class="b" data-a="stRecode">Đổi mã khác</button><button class="b txt" data-a="close">Đóng</button></div></div>`);
+    if (Store.sb) {
+      const mail = Store.links[st.id], url = location.origin + location.pathname;
+      return openDlg(`<div class="stack"><h2>Tài khoản của ${esc(st.full_name)}</h2>${mail ? `<p>Em đăng nhập bằng <b>${esc(mail)}</b>. Quên mật khẩu thì em bấm "Quên mật khẩu" ở trang đăng nhập.</p>` : `<p>Hồ sơ này chưa gắn với tài khoản nào. Em mở ${esc(url)}, bấm Đăng ký và nhận mật khẩu qua email. Sau đó ${Store.admin ? 'bạn duyệt em trong mục Tài khoản và chọn hồ sơ này' : 'quản trị viên duyệt và gắn em vào hồ sơ này'}.</p><button class="b main" data-a="copy" data-t="${esc(`Em mở ${url}, bấm Đăng ký, điền họ tên và email. Mật khẩu sẽ gửi về email của em.`)}">Sao chép lời nhắn cho em</button>`}<div class="row">${Store.admin ? '<button class="b" data-a="goAcc">Mở mục Tài khoản</button>' : ''}<button class="b txt" data-a="close">Đóng</button></div></div>`);
+    }
     const url = `${location.origin}${location.pathname}#nhan=${await Share.pack(Share.forStudent(st.id))}`;
     openDlg(`<div class="stack"><h2>Link học của ${esc(st.full_name)}</h2><p>Gửi link này cho em qua Zalo. Mở link là vào thẳng Unit đang học, có bài về nhà và sổ lỗi của em. Ghi chú riêng của bạn không nằm trong link.</p><textarea readonly id="shareUrl" style="min-height:92px;font-size:13px">${esc(url)}</textarea><p class="muted sm">Sau mỗi buổi học, gửi lại link mới để em nhận bài về nhà và lỗi mới nhất. Tiến độ của em trên điện thoại vẫn giữ nguyên.</p><div class="row"><button class="b main" data-a="copy" data-from="shareUrl">Sao chép link</button><button class="b txt" data-a="close">Đóng</button></div></div>`);
   },
-  stRecode: async () => { const st = {...T.cur(), access_code: newCode()}; await Store.put('students', st); closeDlg(); toast('Đã đổi mã. Các máy đang dùng mã cũ phải nhập lại.'); A.stShare(); },
   stEdit(d) {
     const s = Store.get('students', d.id) || {current_unit_id: 'u6', speaking_theme: 'Âm nhạc & Thư giãn'};
     openDlg(`<form data-f="student" data-id="${esc(d.id)}" class="stack"><h2>${d.id ? 'Sửa hồ sơ' : 'Thêm học sinh'}</h2><div class="g2">
@@ -239,7 +241,6 @@ Object.assign(A, {
   zalo(d) { openDlg(`<div class="stack"><h2>Tin nhắn gửi phụ huynh</h2><p class="muted">Sửa lại nếu cần, rồi sao chép và dán vào Zalo.</p><textarea id="zaloTxt" style="min-height:270px">${esc(T.zalo(Store.get('lesson_logs', d.id)))}</textarea><div class="row"><button class="b main" data-a="copy" data-from="zaloTxt">Sao chép</button><button class="b txt" data-a="close">Đóng</button></div></div>`); },
 });
 T.chosen = () => UI.sel.size ? Q.vocab(UI.cid).filter(v => UI.sel.has(v.id)) : T.filtered(Q.collection(UI.cid));
-const newCode = () => { const L = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint32Array(8)), x => L[x % L.length]).join(''); };
 const saveLogDraft = () => { try { UI.log && !UI.log.id ? localStorage.setItem('easyeng10_log', JSON.stringify(UI.log)) : localStorage.removeItem('easyeng10_log'); } catch (e) {} };
 
 Object.assign(C, {
@@ -256,7 +257,7 @@ Object.assign(I, {
   dWpm: el => { UI.wpm = +el.value; $('#dW').textContent = UI.wpm + ' từ/phút'; $('#dOut').innerHTML = T.draftOut(); },
 });
 Object.assign(F, {
-  async student(f, el) { const old = Store.get('students', el.dataset.id), s = {...(old || {id: uid(), access_code: newCode()}), ...f}; await Store.put('students', s); UI.sid = s.id; closeDlg(); render(); if (!old) toast('Đã thêm. Bấm "' + (Store.sb ? 'Mã đăng nhập' : 'Gửi link cho em') + '" để em bắt đầu học.'); },
+  async student(f, el) { const old = Store.get('students', el.dataset.id), s = {...(old || {id: uid()}), ...f}; await Store.put('students', s); UI.sid = s.id; closeDlg(); render(); if (!old) toast('Đã thêm. Bấm "' + (Store.sb ? 'Tài khoản của em' : 'Gửi link cho em') + '" để em bắt đầu học.'); },
   async col(f, el) { const old = Q.collection(el.dataset.id), sem = +f.semester, c = {...(old || {id: 'x' + uid(), type: 'exam', covers: [], topic: 'Đề ôn thi', order_index: 100 + Q.collections().length}), ...f, semester: sem}; await Store.put('collections', c); UI.sem = sem; UI.cid = c.id; UI.sub = 'tu'; UI.g = 'all'; closeDlg(); render(); },
   async vocab(f, el) { const old = Store.get('vocabularies', el.dataset.id), v = {...(old || {id: 'w' + uid(), collection_id: UI.cid, sort: 500 + Q.vocab(UI.cid).length}), ...f, is_core: !!f.is_core}; await Store.put('vocabularies', v); closeDlg(); render(); toast(`Đã lưu "${v.word}".`); },
   async paste(f) {

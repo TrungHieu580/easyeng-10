@@ -8,7 +8,7 @@ const COLS = {
   speaking_questions: ['topic_id','question_text','difficulty','sample_answer'],
   mistake_tags: ['collection_id','label','rule','wrong','right'],
   settings: ['templates','swaps'],
-  students: ['full_name','grade','school','level','goal','current_unit_id','speaking_theme','weakness_notes','access_code'],
+  students: ['full_name','grade','school','level','goal','current_unit_id','speaking_theme','weakness_notes'],
   lesson_logs: ['student_id','date','collection_id','vocab_tested','vocab_correct','quick_test_score','mistake_tags','homework','praise','teacher_note'],
   student_vocab_progress: ['student_id','vocab_id','status','wrong_count','box','introduced_at','due_at','last_reviewed_at'],
   study_days: ['student_id','date','quiz_score','quiz_total'],
@@ -17,7 +17,7 @@ const COLS = {
 const Store = {
   CONTENT: ['collections','vocabularies','grammar_questions','speaking_topics','speaking_questions','mistake_tags','settings'],
   STUDENT_WRITES: ['student_vocab_progress','study_days'],
-  mode: 'local', user: null, role: null, teacherId: null, preview: false, sb: null, onError: () => {},
+  mode: 'local', user: null, account: null, role: null, admin: false, links: {}, teacherId: null, preview: false, sb: null, onError: () => {},
   mem: {}, cache: {},
   KEY: 'easyeng10_v1',
 
@@ -79,39 +79,53 @@ const Store = {
     const {data} = await this.sb.auth.getSession();
     if (data.session) await this.open(data.session.user);
   },
+  // Vai trò lấy từ máy chủ theo tài khoản: pending | student | teacher | admin | locked
   async open(user) {
-    this.user = user; this.reset();
-    if (user.is_anonymous) {
+    const me = await this.remote(() => this.sb.rpc('me'));
+    this.user = user; this.account = me || {email: user.email, role: 'pending'}; this.reset();
+    this.admin = this.account.role === 'admin'; this.studentId = null; this.links = {};
+    this.role = this.admin || this.account.role === 'teacher' ? 'teacher' : this.account.role;
+    if (this.role === 'student') {
       const b = await this.remote(() => this.sb.rpc('student_bundle'));
-      if (!b) { this.role = null; return; }
-      this.role = 'student'; this.teacherId = b.teacher_id; this.studentId = b.student.id;
+      if (!b) { this.role = 'pending'; return; }
+      this.teacherId = b.teacher_id; this.studentId = b.student.id;
       for (const t in this.mem) for (const r of (t === 'students' ? [b.student] : b[t] || [])) this.mem[t][r.id] = r;
-    } else {
-      const ok = await this.remote(() => this.sb.rpc('become_teacher'));
-      if (!ok) { await this.sb.auth.signOut(); throw new Error('Tài khoản này chưa được cấp quyền gia sư.'); }
-      this.role = 'teacher'; this.teacherId = user.id;
-      await Promise.all(Object.keys(COLS).map(async t => {
+    } else if (this.role === 'teacher') {
+      this.teacherId = user.id;
+      await Promise.all([this.loadLinks(), ...Object.keys(COLS).map(async t => {
         for (let from = 0; ; from += 1000) {
           const rows = await this.remote(() => this.sb.from(t).select('*').order('id').range(from, from + 999));
           for (const r of rows) this.mem[t][r.id] = r;
           if (rows.length < 1000) break;
         }
-      }));
+      })]);
     }
   },
-  async teacherAuth(email, password, isNew) {
-    const {data, error} = await (isNew ? this.sb.auth.signUp({email, password}) : this.sb.auth.signInWithPassword({email, password}));
-    if (error) throw new Error({invalid_credentials: 'Email hoặc mật khẩu chưa đúng.', user_already_exists: 'Email này đã có tài khoản. Hãy chọn Đăng nhập.', weak_password: 'Mật khẩu cần ít nhất 6 ký tự.', email_not_confirmed: 'Hãy mở email và bấm link xác nhận trước.'}[error.code] || error.message);
-    if (!data.session) throw new Error('Đã tạo tài khoản. Mở email và bấm link xác nhận, sau đó quay lại đăng nhập.');
+  async loadLinks() { this.links = Object.fromEntries((await this.remote(() => this.sb.rpc('linked_accounts'))).map(x => [x.student_id, x.email])); },
+  async signIn(email, password) {
+    const {data, error} = await this.sb.auth.signInWithPassword({email, password});
+    if (error) throw new Error({invalid_credentials: 'Email hoặc mật khẩu chưa đúng.', over_request_rate_limit: 'Bạn thử quá nhiều lần. Hãy đợi vài phút.'}[error.code] || 'Chưa đăng nhập được: ' + error.message);
     await this.open(data.user);
   },
-  async studentAuth(code) {
-    let {data: {session}} = await this.sb.auth.getSession();
-    if (!session) { const r = await this.sb.auth.signInAnonymously(); if (r.error) throw new Error('Máy chủ chưa bật đăng nhập ẩn danh cho học sinh.'); session = r.data.session; }
-    const ok = await this.remote(() => this.sb.rpc('claim_student', {code}));
-    if (!ok) throw new Error('Mã chưa đúng. Hãy hỏi lại gia sư.');
-    await this.open(session.user);
+  // Đăng ký và quên mật khẩu đi qua hàm máy chủ "account", nơi gửi mail
+  async mail(body) {
+    const {error} = await this.sb.functions.invoke('account', {body});
+    if (!error) return;
+    let msg = ''; try { msg = (await error.context.json()).error; } catch (e) {}
+    throw new Error(msg || 'Chưa liên lạc được máy chủ gửi mail. Hãy thử lại.');
   },
-  async signOut() { if (this.sb) await this.sb.auth.signOut(); this.user = this.role = null; this.reset(); },
+  async resetWithCode(email, token, password) {
+    const {data, error} = await this.sb.auth.verifyOtp({email, token, type: 'recovery'});
+    if (error) throw new Error('Mã chưa đúng hoặc đã hết hạn.');
+    await this.setPassword(password); await this.open(data.user);
+  },
+  async setPassword(password) {
+    const {error} = await this.sb.auth.updateUser({password});
+    if (error && error.code !== 'same_password') throw new Error(error.code === 'weak_password' ? 'Mật khẩu quá yếu. Hãy dùng ít nhất 8 ký tự.' : 'Chưa đổi được mật khẩu: ' + error.message);
+    if (error) throw new Error('Mật khẩu mới phải khác mật khẩu cũ.');
+    await this.remote(() => this.sb.rpc('password_changed')); if (this.account) this.account.must_change = false;
+  },
+  async admin_(fn, args) { const {data, error} = await this.sb.rpc(fn, args); if (error) throw new Error(error.message); return data; },
+  async signOut() { if (this.sb) await this.sb.auth.signOut(); this.user = this.account = this.role = null; this.admin = false; this.reset(); },
   async refresh() { if (this.sb && this.user && !this.preview) await this.open(this.user); },
 };

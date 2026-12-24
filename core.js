@@ -174,7 +174,7 @@ const Share = {
   },
   // Gia sư → học sinh: hồ sơ đã bỏ ghi chú riêng, lỗi sai, bài tập về nhà và phần học liệu gia sư tự sửa
   forStudent(sid) {
-    const {weakness_notes, access_code, ...student} = Store.get('students', sid);
+    const {weakness_notes, ...student} = Store.get('students', sid);
     const logs = Q.logs(sid).slice(0, 30).map(({teacher_note, ...l}) => l);
     const own = {}; for (const t of Store.CONTENT) { const r = Store.stored(t); if (r.length) own[t] = r; }
     const p = [...Q.progress(sid).values()].map(Share.pRow);

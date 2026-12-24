@@ -19,39 +19,39 @@ const isStudent = () => Store.role === 'student' || UI.preview;
 function go(tab) { if (location.hash === '#' + tab) { UI.tab = tab; render(); } else location.hash = tab; }
 function render() {
   const app = $('#app');
-  if (!Store.role) { document.body.className = ''; app.innerHTML = gate(); return; }
-  const stu = isStudent(), P = stu ? S : T; if (!P.tabs.some(t => t[0] === UI.tab)) UI.tab = P.tabs[0][0];
+  if (!Store.role) { document.body.className = ''; app.innerHTML = Store.sb ? login() : gate(); return; }
+  if (Store.role === 'pending' || Store.role === 'locked') { document.body.className = ''; app.innerHTML = waiting(); return; }
+  const stu = isStudent(), P = stu ? S : Store.admin ? AD.portal : T; if (!P.tabs.some(t => t[0] === UI.tab)) UI.tab = P.tabs[0][0];
   if (stu && !S.me()) { Store.role = null; return render(); }
   document.body.className = stu ? 'stu' : '';
   const act = document.activeElement?.id, y = scrollY;
   app.innerHTML = `<header><div class="in"><span class="brand">EasyEng 10</span><nav aria-label="Các mục">${P.tabs.map(([k, n]) => `<a href="#${k}"${UI.tab === k ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav><span class="sp1">${UI.preview ? '<button class="b sm" data-a="endPreview">Về trang gia sư</button>' : '<button class="b sm" data-a="menu">Cài đặt</button>'}</span></div></header><main>${UI.preview ? '<p class="sm" style="margin-bottom:12px"><span class="hl">Bạn đang xem thử, thao tác ở đây không được lưu.</span></p>' : ''}${P[UI.tab.replace(/-/g, '')]()}</main>`;
+  $('header nav [aria-current]')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
   if (act) { const e = document.getElementById(act); if (e && e !== document.activeElement) e.focus({preventScroll: true}); }
   scrollTo(0, y);
 }
+const shell = b => `<div class="gate"><div class="pic"><div class="oly card"><p class="w">firefighter</p><p><span class="muted">(n)</span> <span class="ipa">/ˈfaɪəfaɪtə(r)/</span></p><p class="m">lính cứu hỏa</p><p class="tip"><span class="hl"><b>fire</b> (lửa)</span> + <span class="hl"><b>fighter</b> (người chiến đấu)</span></p></div></div><div class="in">${b}</div></div>`;
 function gate() {
-  const pic = `<div class="pic"><div class="oly card"><p class="w">firefighter</p><p><span class="muted">(n)</span> <span class="ipa">/ˈfaɪəfaɪtə(r)/</span></p><p class="m">lính cứu hỏa</p><p class="tip"><span class="hl"><b>fire</b> (lửa)</span> + <span class="hl"><b>fighter</b> (người chiến đấu)</span></p></div></div>`;
   const g = UI.gate; let b;
-  if (g === 'gv') b = `<h1>Đăng nhập gia sư</h1><form data-f="tlogin" class="stack"><label>Email<input name="email" type="email" required autocomplete="email"></label><label>Mật khẩu<input name="password" type="password" minlength="6" required autocomplete="current-password"></label><div class="row"><button class="b main" name="m" value="in">Đăng nhập</button><button class="b" name="m" value="up">Tạo tài khoản lần đầu</button></div><p id="err" class="red" role="alert"></p></form><p><button class="b txt" data-a="gate" data-v="">Quay lại</button></p>`;
-  else if (g === 'hs' && Store.sb) b = `<h1>Nhập mã của em</h1><form data-f="slogin" class="stack"><label>Mã 8 ký tự gia sư gửi<input name="code" required autocomplete="off" autocapitalize="characters" style="font-size:24px;letter-spacing:.1em;text-transform:uppercase"></label><button class="b main">Vào học</button><p id="err" class="red" role="alert"></p></form><p><button class="b txt" data-a="gate" data-v="">Quay lại</button></p>`;
-  else if (g === 'hs') { const l = T.students(); b = `<h1>Em là học sinh</h1>${l.length ? `<div class="pick">${l.map(s => `<button data-a="enter" data-id="${esc(s.id)}"><span>${esc(s.full_name)}<small>${esc(T.short(s.current_unit_id))}</small></span></button>`).join('')}</div>` : ''}<p>Nếu gia sư đã gửi link học qua Zalo, em chỉ cần mở link đó. Chưa có link thì điền tên để tự học.</p><form data-f="self" class="stack"><label>Tên của em<input name="full_name" required></label><label>Unit đang học trên lớp<select name="current_unit_id">${T.unitOptions('u6')}</select></label><button class="b main">Bắt đầu học</button></form><p><button class="b txt" data-a="gate" data-v="">Quay lại</button></p>`; }
+  if (g === 'hs') { const l = T.students(); b = `<h1>Em là học sinh</h1>${l.length ? `<div class="pick">${l.map(s => `<button data-a="enter" data-id="${esc(s.id)}"><span>${esc(s.full_name)}<small>${esc(T.short(s.current_unit_id))}</small></span></button>`).join('')}</div>` : ''}<p>Nếu gia sư đã gửi link học qua Zalo, em chỉ cần mở link đó. Chưa có link thì điền tên để tự học.</p><form data-f="self" class="stack"><label>Tên của em<input name="full_name" required></label><label>Unit đang học trên lớp<select name="current_unit_id">${T.unitOptions('u6')}</select></label><button class="b main">Bắt đầu học</button></form><p><button class="b txt" data-a="gate" data-v="">Quay lại</button></p>`; }
   else b = `<div class="stack"><h1>Tiếng Anh 10, mỗi ngày 5 từ</h1><p style="font-size:18px">Theo sách Global Success: đủ 10 Unit và 4 bài Review, có bài tập ngắn, luyện nói và phiếu in cho gia sư.</p></div><div class="pick"><button data-a="gate" data-v="hs"><span>Em là học sinh<small>Học từ mới, làm bài, luyện nói</small></span></button><button data-a="gate" data-v="gv"><span>Tôi là gia sư<small>Quản lý học sinh, soạn phiếu, ghi buổi học</small></span></button></div>`;
-  return `<div class="gate">${pic}<div class="in">${b}</div></div>`;
+  return shell(b);
 }
 function setRole(role, sid) { Store.role = role; if (sid) UI.sid = sid; LS.set('easyeng10_role', role ? {role, sid: UI.sid} : null); }
 
 Object.assign(A, {
   close: closeDlg,
-  gate: d => { UI.gate = d.v; if (d.v === 'gv' && !Store.sb) { setRole('teacher'); UI.tab = T.students().length ? 'hoc-sinh' : 'lo-trinh'; UI.gate = ''; go(UI.tab); } render(); },
+  gate: d => { UI.gate = d.v; if (d.v === 'gv') { setRole('teacher'); UI.tab = T.students().length ? 'hoc-sinh' : 'lo-trinh'; UI.gate = ''; go(UI.tab); } render(); },
   enter: d => { setRole('student', d.id); UI.gate = ''; go('hom-nay'); render(); },
   endPreview: async () => { UI.preview = false; Store.preview = false; UI.s = UI.deck = null; if (Store.sb) await Store.refresh(); else Store.loadLocal(); go('hoc-sinh'); render(); },
   async copy(d) { const el = d.from && document.getElementById(d.from), t = el ? el.value : d.t; try { await navigator.clipboard.writeText(t); toast('Đã sao chép.'); } catch (e) { if (el) { el.select(); toast(document.execCommand('copy') ? 'Đã sao chép.' : 'Hãy bấm giữ vào ô để sao chép.'); } } },
   menu() {
     const st = Store.role === 'student';
-    openDlg(`<div class="stack"><h2>Cài đặt</h2>${st ? (Store.sb ? '' : '<div class="stack"><button class="b" data-a="sendProgress">Gửi tiến độ cho gia sư</button></div>') : Store.sb ? `<p>Đang đồng bộ qua Supabase, tài khoản ${esc(Store.user.email)}.</p>` : `<p>Dữ liệu đang lưu trên trình duyệt của máy này. Hãy tải file sao lưu mỗi tuần, hoặc bật đồng bộ theo HUONG-DAN.md trong kho mã nguồn.</p><form data-f="recv" class="stack"><label>Dán link tiến độ học sinh gửi<textarea name="text" required style="min-height:80px"></textarea></label><button class="b ink">Nhận tiến độ</button></form>`}
+    openDlg(`<div class="stack"><h2>Cài đặt</h2>${Store.sb ? `<p>${esc(Store.account.full_name)}, ${esc(Store.account.email)}<br><span class="muted">${{student: 'Học sinh', teacher: 'Giáo viên', admin: 'Quản trị viên'}[Store.account.role]}</span></p><div class="row"><button class="b" data-a="pwOpen">Đổi mật khẩu</button></div>` : ''}${st ? (Store.sb ? '' : '<div class="stack"><button class="b" data-a="sendProgress">Gửi tiến độ cho gia sư</button></div>') : Store.sb ? '' : `<p>Dữ liệu đang lưu trên trình duyệt của máy này. Hãy tải file sao lưu mỗi tuần, hoặc bật tài khoản đăng nhập theo HUONG-DAN.md trong kho mã nguồn.</p><form data-f="recv" class="stack"><label>Dán link tiến độ học sinh gửi<textarea name="text" required style="min-height:80px"></textarea></label><button class="b ink">Nhận tiến độ</button></form>`}
       ${st ? '' : `<div class="row"><button class="b" data-a="backup">Tải file sao lưu</button><button class="b" data-a="restorePick">Khôi phục từ file</button><input type="file" id="bk" accept=".json,application/json" hidden data-c="bk"></div>`}
       <div class="row"><button class="b" data-a="logout">${Store.sb ? 'Đăng xuất' : 'Đổi vai trò'}</button><button class="b txt" data-a="close">Đóng</button></div></div>`);
   },
-  logout: async () => { closeDlg(); if (Store.sb) await Store.signOut(); setRole(null); UI.gate = ''; UI.s = UI.deck = UI.log = UI.draft = null; history.replaceState(null, '', location.pathname); render(); },
+  logout: async () => { closeDlg(); if (Store.sb) await Store.signOut(); setRole(null); UI.gate = ''; UI.acc = null; UI.tab = ''; UI.s = UI.deck = UI.log = UI.draft = null; history.replaceState(null, '', location.pathname); render(); },
   backup() { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({easyeng10: 1, saved: dayKey(), data: Store.mem})], {type: 'application/json'})); a.download = `EasyEng10 sao luu ${dayKey()}.json`; a.click(); toast('Đã tải file sao lưu.'); },
   restorePick: () => $('#bk').click(),
 });
@@ -61,8 +61,6 @@ C.bk = async el => {
 };
 const showErr = e => { const x = $('#err'); if (x) x.textContent = e.message; else toast(e.message); };
 Object.assign(F, {
-  async tlogin(f, el, ev) { try { await Store.teacherAuth(f.email.trim(), f.password, ev.submitter?.value === 'up'); UI.tab = T.students().length ? 'hoc-sinh' : 'lo-trinh'; UI.gate = ''; render(); } catch (e) { showErr(e); } },
-  async slogin(f) { try { await Store.studentAuth(f.code); UI.gate = ''; UI.tab = 'hom-nay'; render(); } catch (e) { showErr(e); } },
   async self(f) { const s = {id: uid(), full_name: f.full_name.trim(), current_unit_id: f.current_unit_id, speaking_theme: 'Âm nhạc & Thư giãn'}; await Store.put('students', s); A.enter({id: s.id}); },
   async recv(f) { const m = f.text.match(/#(?:tiendo|nhan)=([\w-]+)/) || f.text.match(/^\s*([\w-]{40,})\s*$/); if (!m) return toast('Không thấy link tiến độ trong đoạn này.'); try { const r = await Share.receive(await Share.unpack(m[1])); UI.sid = r.id; closeDlg(); go('hoc-sinh'); render(); toast(`Đã nhận tiến độ của ${r.name}.`); } catch (e) { toast(e.message.startsWith('Không') ? e.message : 'Link bị cắt mất một đoạn. Nhờ em gửi lại.'); } },
 });
@@ -81,7 +79,7 @@ async function route() {
   const h = decodeURIComponent(location.hash.slice(1)), m = h.match(/^(nhan|tiendo)=(.+)$/);
   if (m) {
     history.replaceState(null, '', location.pathname);
-    if (Store.sb) toast('Trang này đã bật đồng bộ, không cần link nữa. Hãy đăng nhập.');
+    if (Store.sb) toast('Trang này dùng tài khoản, không cần link nữa. Hãy đăng nhập.');
     else try {
       const o = await Share.unpack(m[2]), teacher = Store.role === 'teacher', r = await Share.receive(o);
       if (r.kind === 'student') { if (!teacher) { setRole('student', r.id); UI.tab = 'hom-nay'; } toast(teacher ? 'Đây là link dành cho học sinh. Bạn đang ở trang gia sư.' : `Chào ${r.name}! Bài học của em đã sẵn sàng.`); }
@@ -95,5 +93,5 @@ addEventListener('hashchange', route);
   Store.onError = toast;
   try { await Store.init(); if (!Store.sb) { const r = LS.get('easyeng10_role'); if (r?.role === 'teacher' || (r?.role === 'student' && Store.get('students', r.sid))) { Store.role = r.role; UI.sid = r.sid; } const l = LS.get('easyeng10_log'); if (l && Store.get('students', l.student_id)) UI.log = l; } }
   catch (e) { console.error(e); toast('Không kết nối được máy chủ dữ liệu. Kiểm tra mạng rồi tải lại trang.'); }
-  await route();
+  await route(); askPassword();
 })();
